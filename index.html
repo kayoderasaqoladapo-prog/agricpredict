@@ -403,21 +403,25 @@ $('pl-csv').onclick=()=>{const r=RULES[$('pl-rule').value];const lines=[['fips',
 
 /* ---------- live prices (BLS CPI) ---------- */
 const SER=[['CUUR0000SAF11','Food at home (groceries)','#c2502b'],['CUUR0000SEFV','Food away from home','#e3a83b'],['CUUR0000SA0','All items','#2f7a57']];
-async function getSeries(id){const key='agp_'+id;try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Date.now()-s.t<6*3600e3)return s.d}catch(e){}
+async function getSeries(id){const key='agp2_'+id;try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Date.now()-s.t<6*3600e3)return s.d}catch(e){}
   const r=await fetch('https://api.bls.gov/publicAPI/v1/timeseries/data/'+id);const j=await r.json();if(j.status!=='REQUEST_SUCCEEDED')throw new Error(j.message||'BLS error');
-  const d=j.Results.series[0].data.filter(x=>/^M(0[1-9]|1[0-2])$/.test(x.period)).map(x=>({y:+x.year,m:+x.period.slice(1),v:+x.value,n:x.periodName})).sort((a,b)=>a.y-b.y||a.m-b.m);
+  const d=j.Results.series[0].data.filter(x=>/^M(0[1-9]|1[0-2])$/.test(x.period)).map(x=>({y:+x.year,m:+x.period.slice(1),v:parseFloat(x.value),n:x.periodName})).filter(x=>isFinite(x.v)).sort((a,b)=>a.y-b.y||a.m-b.m);
   try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}
 async function loadPrices(){if(drawn.prices)return;drawn.prices=1;
   try{const all=await Promise.all(SER.map(s=>getSeries(s[0])));
-    const yoy=all.map(d=>d.map(p=>{const q=d.find(o=>o.y===p.y-1&&o.m===p.m);return q?{t:new Date(p.y,p.m-1,1),v:(p.v/q.v-1)*100,p}:null}).filter(Boolean));
-    $('pr-stats').innerHTML=yoy.map((s,i)=>{const L=s[s.length-1];return `<div class="stat" data-tip="${esc(SER[i][1])}: index ${L.p.v.toFixed(1)} in ${L.p.n} ${L.p.y}, ${L.v>=0?'up':'down'} ${Math.abs(L.v).toFixed(1)}% from a year earlier (CPI-U, not seasonally adjusted, series ${SER[i][0]})."><b>${L.v>=0?'+':''}${L.v.toFixed(1)}%</b><span>${SER[i][1]}, 12 months to ${L.p.n} ${L.p.y}</span></div>`}).join('');
-    const W=900,H=340,m={l:44,r:14,t:14,b:30};const svg=d3.select('#pr-chart');const pts=yoy.flat();
+    const yoy=all.map(d=>{const out=[];if(!d.length)return out;const f=d[0],l=d[d.length-1];
+      for(let y=f.y,m=f.m;y<l.y||(y===l.y&&m<=l.m);m===12?(y++,m=1):m++){const p=d.find(o=>o.y===y&&o.m===m),q=d.find(o=>o.y===y-1&&o.m===m);
+        out.push(p&&q?{t:new Date(y,m-1,1),v:(p.v/q.v-1)*100,p}:{t:new Date(y,m-1,1),gap:1})}
+      while(out.length&&out[0].gap)out.shift();return out});
+    const gaps=yoy.flat().filter(d=>d.gap).map(d=>d.t.toLocaleString('en-US',{month:'long',year:'numeric'}));
+    $('pr-stats').innerHTML=yoy.map((s,i)=>{const L=s.filter(x=>!x.gap).pop();return `<div class="stat" data-tip="${esc(SER[i][1])}: index ${L.p.v.toFixed(1)} in ${L.p.n} ${L.p.y}, ${L.v>=0?'up':'down'} ${Math.abs(L.v).toFixed(1)}% from a year earlier (CPI-U, not seasonally adjusted, series ${SER[i][0]})."><b>${L.v>=0?'+':''}${L.v.toFixed(1)}%</b><span>${SER[i][1]}, 12 months to ${L.p.n} ${L.p.y}</span></div>`}).join('');
+    const W=900,H=340,m={l:44,r:14,t:14,b:30};const svg=d3.select('#pr-chart');const pts=yoy.flat().filter(d=>!d.gap);
     const x=d3.scaleTime(d3.extent(pts,d=>d.t),[m.l,W-m.r]),y=d3.scaleLinear().domain([Math.min(0,d3.min(pts,d=>d.v)),Math.max(1,d3.max(pts,d=>d.v))]).nice().range([H-m.b,m.t]);
     svg.append('g').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).ticks(6));svg.append('g').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat(v=>v+'%'));
     svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0)).attr('stroke','#bbb');
-    yoy.forEach((s,i)=>{svg.append('path').datum(s).attr('fill','none').attr('stroke',SER[i][2]).attr('stroke-width',2.5).attr('d',d3.line().x(d=>x(d.t)).y(d=>y(d.v)));
-      svg.append('g').selectAll('circle').data(s).join('circle').attr('cx',d=>x(d.t)).attr('cy',d=>y(d.v)).attr('r',4).attr('fill',SER[i][2]).attr('data-tip',d=>`<b>${SER[i][1]}</b><br>${d.p.n} ${d.p.y}: ${d.v>=0?'+':''}${d.v.toFixed(1)}% vs a year earlier`)});
-    $('pr-note').innerHTML=SER.map(s=>`<span style="color:${s[2]}">■</span> ${s[1]}`).join(' &nbsp; ')+'<br>Source: U.S. Bureau of Labor Statistics, CPI-U, U.S. city average, not seasonally adjusted. Loaded live from api.bls.gov.';
+    yoy.forEach((s,i)=>{svg.append('path').datum(s).attr('fill','none').attr('stroke',SER[i][2]).attr('stroke-width',2.5).attr('d',d3.line().defined(d=>!d.gap).x(d=>x(d.t)).y(d=>y(d.v)));
+      svg.append('g').selectAll('circle').data(s.filter(d=>!d.gap)).join('circle').attr('cx',d=>x(d.t)).attr('cy',d=>y(d.v)).attr('r',4).attr('fill',SER[i][2]).attr('data-tip',d=>`<b>${SER[i][1]}</b><br>${d.p.n} ${d.p.y}: ${d.v>=0?'+':''}${d.v.toFixed(1)}% vs a year earlier`)});
+    $('pr-note').innerHTML=SER.map(s=>`<span style="color:${s[2]}">■</span> ${s[1]}`).join(' &nbsp; ')+'<br>Source: U.S. Bureau of Labor Statistics, CPI-U, U.S. city average, not seasonally adjusted. Loaded live from api.bls.gov.'+([...new Set(gaps)].length?'<br>Gaps: no 12-month change can be computed for '+[...new Set(gaps)].join(', ')+' because BLS did not publish an index for that month or the same month a year earlier.':'');
   }catch(e){drawn.prices=0;$('pr-note').innerHTML='Live prices could not be loaded right now ('+esc(e.message)+'). See the latest figures at <a href="https://www.bls.gov/cpi/" target="_blank" rel="noopener">bls.gov/cpi</a>.'}
 }
 $('mt-n').textContent=M.n_train.toLocaleString();
