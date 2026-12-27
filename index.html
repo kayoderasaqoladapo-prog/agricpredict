@@ -408,12 +408,15 @@ $('pl-csv').onclick=()=>{const r=RULES[$('pl-rule').value];const lines=[['fips',
 
 /* ---------- live prices (BLS CPI) ---------- */
 const SER=[['CUUR0000SAF11','Food at home (groceries)','#c2502b'],['CUUR0000SEFV','Food away from home','#e3a83b'],['CUUR0000SA0','All items','#2f7a57']];
+const parseBLS=raw=>raw.filter(x=>/^M(0[1-9]|1[0-2])$/.test(x.period)).map(x=>({y:+x.year,m:+x.period.slice(1),v:parseFloat(x.value),n:x.periodName})).filter(x=>isFinite(x.v)).sort((a,b)=>a.y-b.y||a.m-b.m);
+let priceSrc='live',savedDate='';
+async function getSaved(){const r=await fetch('prices.json',{cache:'no-cache'});if(!r.ok)throw new Error('no saved copy');const j=await r.json();savedDate=j.updated;return SER.map(s=>{const raw=j.series&&j.series[s[0]];if(!raw||!raw.length)throw new Error('saved copy incomplete');return parseBLS(raw)})}
 async function getSeries(id){const key='agp2_'+id;try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Date.now()-s.t<6*3600e3)return s.d}catch(e){}
   const r=await fetch('https://api.bls.gov/publicAPI/v1/timeseries/data/'+id);const j=await r.json();if(j.status!=='REQUEST_SUCCEEDED')throw new Error(j.message||'BLS error');
-  const d=j.Results.series[0].data.filter(x=>/^M(0[1-9]|1[0-2])$/.test(x.period)).map(x=>({y:+x.year,m:+x.period.slice(1),v:parseFloat(x.value),n:x.periodName})).filter(x=>isFinite(x.v)).sort((a,b)=>a.y-b.y||a.m-b.m);
+  const d=parseBLS(j.Results.series[0].data);
   try{localStorage.setItem(key,JSON.stringify({t:Date.now(),d}))}catch(e){}return d}
 async function loadPrices(){if(drawn.prices)return;drawn.prices=1;
-  try{const all=await Promise.all(SER.map(s=>getSeries(s[0])));
+  try{let all;try{all=await Promise.all(SER.map(s=>getSeries(s[0])));priceSrc='live'}catch(liveErr){all=await getSaved();priceSrc='saved'}
     const yoy=all.map(d=>{const out=[];if(!d.length)return out;const f=d[0],l=d[d.length-1];
       for(let y=f.y,m=f.m;y<l.y||(y===l.y&&m<=l.m);m===12?(y++,m=1):m++){const p=d.find(o=>o.y===y&&o.m===m),q=d.find(o=>o.y===y-1&&o.m===m);
         out.push(p&&q?{t:new Date(y,m-1,1),v:(p.v/q.v-1)*100,p}:{t:new Date(y,m-1,1),gap:1})}
@@ -426,7 +429,7 @@ async function loadPrices(){if(drawn.prices)return;drawn.prices=1;
     svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(0)).attr('y2',y(0)).attr('stroke','#bbb');
     yoy.forEach((s,i)=>{svg.append('path').datum(s).attr('fill','none').attr('stroke',SER[i][2]).attr('stroke-width',2.5).attr('d',d3.line().defined(d=>!d.gap).x(d=>x(d.t)).y(d=>y(d.v)));
       svg.append('g').selectAll('circle').data(s.filter(d=>!d.gap)).join('circle').attr('cx',d=>x(d.t)).attr('cy',d=>y(d.v)).attr('r',4).attr('fill',SER[i][2]).attr('data-tip',d=>`<b>${SER[i][1]}</b><br>${d.p.n} ${d.p.y}: ${d.v>=0?'+':''}${d.v.toFixed(1)}% vs a year earlier`)});
-    $('pr-note').innerHTML=SER.map(s=>`<span style="color:${s[2]}">■</span> ${s[1]}`).join(' &nbsp; ')+'<br>Source: U.S. Bureau of Labor Statistics, CPI-U, U.S. city average, not seasonally adjusted. Loaded live from api.bls.gov.'+([...new Set(gaps)].length?'<br>Gaps: no 12-month change can be computed for '+[...new Set(gaps)].join(', ')+' because BLS did not publish an index for that month or the same month a year earlier.':'');
+    $('pr-note').innerHTML=SER.map(s=>`<span style="color:${s[2]}">■</span> ${s[1]}`).join(' &nbsp; ')+'<br>Source: U.S. Bureau of Labor Statistics, CPI-U, U.S. city average, not seasonally adjusted. '+(priceSrc==='live'?'Loaded live from api.bls.gov.':'BLS was busy, so this is AgricPredict\'s saved copy of the BLS figures, last refreshed '+esc(savedDate)+'.')+([...new Set(gaps)].length?'<br>Gaps: no 12-month change can be computed for '+[...new Set(gaps)].join(', ')+' because BLS did not publish an index for that month or the same month a year earlier.':'');
   }catch(e){drawn.prices=0;$('pr-note').innerHTML='Live prices could not be loaded right now ('+esc(e.message)+'). See the latest figures at <a href="https://www.bls.gov/cpi/" target="_blank" rel="noopener">bls.gov/cpi</a>.'}
 }
 $('mt-n').textContent=M.n_train.toLocaleString();
