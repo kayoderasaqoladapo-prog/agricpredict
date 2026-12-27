@@ -1,6 +1,6 @@
-"""AgriPredict data build.
+"""AgricPredict data build.
 
-Rebuilds every number shown on the AgriPredict website from three public files:
+Rebuilds every number shown on the AgricPredict website from three public files:
   1. CDC PLACES County Data (GIS Friendly Format), 2025 release (CSV)
   2. USDA ERS Food Environment Atlas, 2025 data (ZIP with StateAndCountyData.csv)
   3. USDA ERS County Typology Codes, 2025 edition (CSV, long format)

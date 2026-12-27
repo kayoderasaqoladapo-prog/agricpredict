@@ -1,6 +1,6 @@
-# AgriPredict
+# AgricPredict
 
-AgriPredict links local farm systems, food insecurity, diet-related disease and economic distress for all 3,143 U.S. counties, predicts adult food insecurity for counties without CDC estimates, and lets planners compare budget allocation rules.
+AgricPredict links local farm systems, food insecurity, diet-related disease and economic distress for all 3,143 U.S. counties, predicts adult food insecurity for counties without CDC estimates, and lets planners compare budget allocation rules.
 
 **Conceived and directed by Yetunde Khadijat Olaogun, MBA** (University of Kentucky). Built with a technical collaborator under her direction.
 
@@ -23,4 +23,4 @@ This writes `site_data.json` (embedded in `index.html`), `county_table.csv`, `mo
 Ridge regression on 30 standardized county predictors, trained on 2,299 counties with CDC food-insecurity estimates; 10-fold leave-states-out cross-validation R² = 0.914, mean absolute error = 1.29 percentage points.
 
 ## License
-MIT. Data are U.S. government public data. AgriPredict is not affiliated with or endorsed by USDA, CDC or BLS.
+MIT. Data are U.S. government public data. AgricPredict is not affiliated with or endorsed by USDA, CDC or BLS.
