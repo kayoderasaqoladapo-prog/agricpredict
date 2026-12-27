@@ -1,0 +1,32 @@
+{
+  "n_counties": 3143,
+  "n_burden": 70,
+  "n_burden_nonmetro": 46,
+  "n_pp": 318,
+  "n_hf": 453,
+  "adults_fi_millions": 41.89,
+  "nat_fi_pct": 15.98,
+  "fi_pp": 26.35,
+  "fi_nonpp": 14.5,
+  "r2": 0.914,
+  "mae": 1.2894,
+  "rmse": 1.7456,
+  "band90": 2.7187,
+  "alpha": 14.3845,
+  "n_train": 2299,
+  "n_states": 40,
+  "n_pred": 844,
+  "pred_states": [
+    "CO",
+    "FL",
+    "KY",
+    "OR",
+    "PA",
+    "SD",
+    "TN",
+    "TX",
+    "VT",
+    "WA",
+    "WY"
+  ]
+}
