@@ -245,6 +245,7 @@ const byF=Object.fromEntries(C.map(c=>[c.f,c]));
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const fmt=(v,d=1)=>v==null?'n/a':(+v).toFixed(d);
+const pct=v=>v==null?'n/a':(+v).toFixed(1)+'%';
 const fmtN=v=>v==null?'n/a':Math.round(v).toLocaleString();
 const fmtD=v=>v==null?'n/a':'$'+Math.round(v).toLocaleString();
 const med=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null};
@@ -301,7 +302,7 @@ const stOpts=STATES.map(s=>`<option value="${s}">${esc(stName[s])}</option>`).jo
 $('pl-scope').insertAdjacentHTML('beforeend',stOpts);
 let TOPO=null;
 async function topo(){if(TOPO)return TOPO;TOPO=await d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json');return TOPO}
-function tipHtml(c){if(!c)return 'No data';return `<b>${esc(c.n)}, ${c.s}</b><br>Food insecurity: ${fmt(c.fi)}% ${c.src==='model'?'(model estimate)':'(CDC)'}<br>SNAP: ${fmt(c.snap)}% · Diabetes: ${fmt(c.db)}% · Obesity: ${fmt(c.ob)}%<br>Poverty: ${fmt(c.pv)}% · Farm strength: ${fmt(c.fsg,0)}/100${c.bf?'<br><b>Double burden county</b>':''}<br><i>Click for full profile</i>`}
+function tipHtml(c){if(!c)return 'No data';return `<b>${esc(c.n)}, ${c.s}</b><br>Food insecurity: ${pct(c.fi)} ${c.src==='model'?'(model estimate)':'(CDC)'}<br>SNAP: ${pct(c.snap)} · Diabetes: ${pct(c.db)} · Obesity: ${pct(c.ob)}<br>Poverty: ${pct(c.pv)} · Farm strength: ${c.fsg==null?'n/a':fmt(c.fsg,0)+'/100'}${c.bf?'<br><b>Double burden county</b>':''}<br><i>Click for full profile</i>`}
 async function drawMap(){
   const t=await topo();const svg=d3.select('#map-svg');const m=MEAS[$('m-measure').value];const st=$('m-state').value;
   if(!drawn.map){const path=d3.geoPath();
